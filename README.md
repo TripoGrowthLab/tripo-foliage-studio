@@ -66,6 +66,16 @@ dotnet test tests/TripoFoliage.Core.Tests/TripoFoliage.Core.Tests.csproj
 dotnet run --project tools/TripoFoliage.Cli/TripoFoliage.Cli.csproj -- <phase0-outputs-dir> <build-out-dir>
 ```
 
+## Roadmap (Community-Driven)
+
+Our underlying pipeline (single-key Tripo v3 2K transparent sheets + optional low-poly 3D + `$0` Normal Map Atlas + MaxRects shared Atlas + 3 LODs + GPU Instanced brush) generalizes well beyond ground flowers. **Vote with 👍 on any GitHub Issue below** to help us prioritize what ships next:
+
+- [#1 — Ground Clutter & Scatter Packs](https://github.com/TripoGrowthLab/tripo-foliage-studio/issues/1): rocks, fallen leaves, mushrooms, twigs & debris packed into the same shared Atlas.
+- [#2 — Hanging Foliage & Flexible Cloth Props](https://github.com/TripoGrowthLab/tripo-foliage-studio/issues/2): top/dual-anchored wind weights for vines, ivy, banners, flags & cobwebs.
+- [#3 — Trees & Shrubs](https://github.com/TripoGrowthLab/tripo-foliage-studio/issues/3): canopy leaf cards with fluffy dome normals + volumetric bushes (`P2` quad / `v3.1` low-poly).
+- [#4 — Shared-Atlas Decal & Surface Dressing Packs](https://github.com/TripoGrowthLab/tripo-foliage-studio/issues/4): `$0.10` transparent sheets + `$0` Normal Map Atlas for URP decals (moss, cracks, posters, graffiti).
+- [#5 — Style-Locked Prop Packs & Standalone .NET Library / CLI](https://github.com/TripoGrowthLab/tripo-foliage-studio/issues/5): themed low-poly props sharing 1 Atlas + engine-agnostic `.NET Standard 2.1` CLI/library for Godot, Unreal, or custom pipelines.
+
 ## Inspiration & License
 
 Inspired by `@Stefan_3D_AI`'s foliage workflow concept — rebuilt from scratch as an open-source, zero-Blender, single-key Unity 6 UPM package on Tripo OpenAPI v3.
