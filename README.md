@@ -51,13 +51,19 @@ Every cloud call below was executed against Tripo OpenAPI v3 (`https://openapi.t
 
 ## Install in Unity 6 (URP)
 
-Open **Window → Package Manager → + → Add package from git URL…** and point to:
+1. Open **Window → Package Manager → + → Add package from git URL…** and paste:
 
 ```text
 https://github.com/TripoGrowthLab/tripo-foliage-studio.git?path=/Packages/com.tripo3d.foliage
 ```
 
-Then open **Tools → Tripo Foliage Studio**, paste your `TRIPO_API_KEY` (stored strictly in `EditorPrefs` or `TRIPO_API_KEY` env var — never inside `Assets/`), drop a plant photo, review the 2D sheet, rebuild the shared Atlas, and paint in SceneView.
+2. **Try Free in 30 Seconds (Zero API Key Needed)**:
+   - In Package Manager, select **Tripo Foliage Studio → Samples → Starter Meadow (5 Species · Zero API Key Needed) → Import**.
+   - Open `StarterMeadowDemo.unity` — immediately inspect **2,400 wind-swept flowers & grass** across 5 species sharing 1 BaseMap + 1 Auto NormalMap Atlas, and test the SceneView biome brush right on the rolling meadow.
+
+3. **Generate Custom Plants From Your Own Photos**:
+   - Get your single `TRIPO_API_KEY` from the [Tripo API Platform](https://platform.tripo3d.ai/api-keys?utm_source=github&utm_medium=oss&utm_campaign=tripo-foliage-studio).
+   - Open **Tools → Tripo Foliage Studio**, paste your key (stored strictly in `EditorPrefs` or `TRIPO_API_KEY` env var — never inside `Assets/`), drop any plant photo, review the 2D specimen sheet, click **Rebuild Shared Atlas**, and paint directly in SceneView.
 
 ## Headless Tests & Offline Pack Build
 

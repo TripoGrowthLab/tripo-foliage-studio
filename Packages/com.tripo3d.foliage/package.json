@@ -1,12 +1,19 @@
 {
   "name": "com.tripo3d.foliage",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "displayName": "Tripo Foliage Studio",
   "description": "Turn a single plant photo into game-ready stylized foliage with shared texture atlas, multi-LOD meshes, world-space wind shader, and a SceneView biome brush — powered by a single TRIPO_API_KEY with zero external runtimes.",
   "unity": "6000.0",
   "license": "MIT",
   "documentationUrl": "https://github.com/TripoGrowthLab/tripo-foliage-studio#readme",
   "licensesUrl": "https://github.com/TripoGrowthLab/tripo-foliage-studio/blob/main/LICENSE",
+  "samples": [
+    {
+      "displayName": "Starter Meadow (5 Species · Zero API Key Needed)",
+      "description": "Ready-to-open URP demo scene with 2,400 wind-swept instances across 5 species (Meadow Grass, Wood Fern, $0.10 CardFlower Daisy & Poppy, $0.50 3D Tulip), shared 2048 BaseMap + Auto NormalMap atlases, 3 LODs, and paintable ground.",
+      "path": "Samples~/StarterMeadow"
+    }
+  ],
   "keywords": [
     "foliage",
     "vegetation",
