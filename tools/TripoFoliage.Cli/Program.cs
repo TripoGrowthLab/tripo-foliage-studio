@@ -106,10 +106,32 @@ namespace TripoFoliage.Cli
                 bundles.Add(new PlantSourceBundle { Spec = poppySpec, Sheet2D = sheet, FlowerHead3D = glb });
             }
 
+            string daisyPng = Path.Combine(inputDir, "daisy_2d.png");
+            if (File.Exists(daisyPng))
+            {
+                byte[] pngBytes = File.ReadAllBytes(daisyPng);
+                string pngSha = DigestUtility.Sha256Bytes(pngBytes);
+                var sheet = codec.DecodeRgba(pngBytes);
+                var parts = AlphaPartDetector.DetectCandidateParts(sheet, PlantKind.CardFlower);
+                var daisySpec = new PlantSpec
+                {
+                    PlantId = "oxeye_daisy_2d",
+                    DisplayName = "Oxeye Daisy ($0.10 CardFlower)",
+                    Kind = PlantKind.CardFlower,
+                    Adopted2D = new AdoptedArtifact { Sha256 = pngSha, GenerationInputDigest = "cli-offline-2d" },
+                    Parts = parts,
+                    Payload = new CardFlowerPayload(),
+                    Budget = new PolyBudget { Lod0Tris = 320, Lod1Tris = 180, Lod2Tris = 72, RealHeightMeters = 0.44f }
+                };
+                bundles.Add(new PlantSourceBundle { Spec = daisySpec, Sheet2D = sheet });
+            }
+
             var result = PackBuilder.BuildPack(packSpec, bundles);
 
             string atlasPath = Path.Combine(outDir, "Atlas_BaseMap.png");
+            string normalAtlasPath = Path.Combine(outDir, "Atlas_NormalMap.png");
             File.WriteAllBytes(atlasPath, codec.EncodePng(result.Atlas.AtlasBaseMap));
+            File.WriteAllBytes(normalAtlasPath, codec.EncodePng(result.Atlas.AtlasNormalMap));
             File.WriteAllText(Path.Combine(outDir, "build-manifest.json"), JsonConvert.SerializeObject(result.Manifest, Formatting.Indented));
 
             foreach (var p in result.Plants)
@@ -122,7 +144,7 @@ namespace TripoFoliage.Cli
                 Console.WriteLine($"Built {p.PlantId}: LOD0={p.Lods[0].TriangleCount} tris, LOD1={p.Lods[1].TriangleCount} tris, LOD2={p.Lods[2].TriangleCount} tris (tiles={p.TileUvRects.Count})");
             }
 
-            Console.WriteLine($"Shared Atlas written to {atlasPath} ({result.Atlas.AtlasBaseMap.Width}x{result.Atlas.AtlasBaseMap.Height}, totalTiles={result.Atlas.TileUvRects.Count})");
+            Console.WriteLine($"Shared Atlas written to {atlasPath} & {normalAtlasPath} ({result.Atlas.AtlasBaseMap.Width}x{result.Atlas.AtlasBaseMap.Height}, totalTiles={result.Atlas.TileUvRects.Count})");
             return 0;
         }
 

@@ -172,6 +172,138 @@ namespace TripoFoliage.Core.Tests
             Assert.Throws<AtlasCapacityExceededException>(() => MaxRectsAtlasPacker.Pack(packSpec, tiles));
         }
 
+        [Fact]
+        public void NormalMapGenerator_ProducesValidTangentNormalsAndNeutralGutter()
+        {
+            // Swatch must stay strictly neutral (128, 128, 255, 255)
+            var swatch = RgbaImage.CreateSolid(16, 16, 90, 140, 60, 255);
+            var swatchN = NormalMapGenerator.GenerateTileNormalMap(swatch, strength: 2.0f, isOpaqueTile: true, isSwatch: true);
+            for (int i = 0; i < swatchN.Pixels.Length; i += 4)
+            {
+                Assert.Equal(128, swatchN.Pixels[i]);
+                Assert.Equal(128, swatchN.Pixels[i + 1]);
+                Assert.Equal(255, swatchN.Pixels[i + 2]);
+                Assert.Equal(255, swatchN.Pixels[i + 3]);
+            }
+
+            // Textured leaf with bright central midrib vein -> left slope points -X (R < 128), right slope points +X (R > 128)
+            int w = 64, h = 64;
+            var px = new byte[w * h * 4];
+            for (int y = 8; y < 56; y++)
+            for (int x = 16; x < 48; x++)
+            {
+                float distMid = MathF.Abs(x - 32f);
+                byte lum = (byte)Math.Max(40, Math.Min(235, (int)(220 - distMid * 10f)));
+                int o = (y * w + x) * 4;
+                px[o] = (byte)(lum * 0.5f);
+                px[o + 1] = lum;
+                px[o + 2] = (byte)(lum * 0.4f);
+                px[o + 3] = 255;
+            }
+            var leafTile = new RgbaImage(w, h, px);
+            var leafN = NormalMapGenerator.GenerateTileNormalMap(leafTile, strength: 1.8f, isOpaqueTile: false, isSwatch: false);
+
+            // Check slope signs across central ridge (left of ridge x=28 slopes left -> R < 128; right x=36 slopes right -> R > 128)
+            byte leftR = leafN.Pixels[(32 * w + 28) * 4];
+            byte rightR = leafN.Pixels[(32 * w + 36) * 4];
+            byte centerB = leafN.Pixels[(32 * w + 32) * 4 + 2];
+            Assert.True(leftR < 124, $"Expected left side of central vein ridge to tilt -X (R < 124), got {leftR}.");
+            Assert.True(rightR > 132, $"Expected right side of central vein ridge to tilt +X (R > 132), got {rightR}.");
+            Assert.True(centerB > 200, $"Expected positive tangent Z on vein top, got {centerB}.");
+
+            // Corner transparent region outside 4px dilation stays strictly neutral (128, 128, 255)
+            Assert.Equal(128, leafN.Pixels[0]);
+            Assert.Equal(128, leafN.Pixels[1]);
+            Assert.Equal(255, leafN.Pixels[2]);
+        }
+
+        [Fact]
+        public void CardFlower_BuildsZero3DCallCuppedBlossomWithSharedNormalAtlasAndOrthonormalTangents()
+        {
+            var sheet = BuildSyntheticFlowerSheet(512, 512);
+            var parts = AlphaPartDetector.DetectCandidateParts(sheet, PlantKind.CardFlower);
+            Assert.Contains(parts, p => p.Role == PlantPartRole.FlowerHead);
+
+            var cardSpec = new PlantSpec
+            {
+                PlantId = "daisy_econ",
+                DisplayName = "Oxeye Daisy ($0.10)",
+                Kind = PlantKind.CardFlower,
+                Adopted2D = new AdoptedArtifact { Sha256 = "sha_daisy", GenerationInputDigest = "d_daisy" },
+                Parts = parts,
+                Payload = new CardFlowerPayload { CupDepth = 0.28f, LayeredCorolla = true, GridResolutionLod0 = 4 },
+                Budget = new PolyBudget { Lod0Tris = 360, Lod1Tris = 180, Lod2Tris = 72, RealHeightMeters = 0.45f }
+            };
+
+            Assert.False(cardSpec.Requires3D);
+
+            // Verify JSON discriminated union round-trip for CardFlower
+            string json = Newtonsoft.Json.JsonConvert.SerializeObject(cardSpec);
+            var roundTripped = Newtonsoft.Json.JsonConvert.DeserializeObject<PlantSpec>(json)!;
+            Assert.Equal(PlantKind.CardFlower, roundTripped.Kind);
+            Assert.IsType<CardFlowerPayload>(roundTripped.Payload);
+            Assert.False(roundTripped.Requires3D);
+
+            var packSpec = new FoliagePackSpec
+            {
+                PackId = "card-flower-pack",
+                AtlasResolution = 1024,
+                TargetTexelDensityPxPerMeter = 512,
+                AtlasPaddingPx = 8,
+                NormalMapStrength = 1.6f
+            };
+
+            // Zero FlowerHead3D passed — pure $0.10 2D sheet build!
+            var built = PackBuilder.BuildPack(packSpec, new[]
+            {
+                new PlantSourceBundle { Spec = roundTripped, Sheet2D = sheet, FlowerHead3D = null }
+            });
+
+            Assert.Single(built.Plants);
+            Assert.NotNull(built.Atlas.AtlasNormalMap);
+            Assert.Equal(built.Atlas.AtlasBaseMap.Width, built.Atlas.AtlasNormalMap.Width);
+            Assert.Equal(built.Atlas.AtlasBaseMap.Height, built.Atlas.AtlasNormalMap.Height);
+            Assert.Contains("daisy_econ:flower_head_2d", built.Atlas.TileUvRects.Keys);
+
+            var plant = built.Plants[0];
+            Assert.True(plant.Lods[0].TriangleCount > plant.Lods[1].TriangleCount);
+            Assert.True(plant.Lods[1].TriangleCount > plant.Lods[2].TriangleCount);
+
+            foreach (var lod in plant.Lods)
+            {
+                AssertGeometryInvariants(lod, checkRootWind: true);
+                AssertTangentInvariants(lod);
+            }
+
+            // Anti-tear wind invariant & non-flat 3D cup depth on sculpted blossom head
+            var lod0 = plant.Lods[0];
+            var headIndices = Enumerable.Range(0, lod0.VertexCount)
+                .Where(i => lod0.Uv1[i].Y > 0.5f)
+                .ToList();
+            Assert.NotEmpty(headIndices);
+            byte headWindR = lod0.Colors[headIndices[0]].R;
+            Assert.All(headIndices, idx => Assert.Equal(headWindR, lod0.Colors[idx].R));
+
+            float minHeadY = headIndices.Min(i => lod0.Positions[i].Y);
+            float maxHeadY = headIndices.Max(i => lod0.Positions[i].Y);
+            Assert.True(maxHeadY - minHeadY > 0.015f, $"Expected sculpted cupped blossom height > 1.5cm, got {maxHeadY - minHeadY:F4}m.");
+        }
+
+        private static void AssertTangentInvariants(RawMesh mesh)
+        {
+            Assert.Equal(mesh.VertexCount, mesh.Tangents.Count);
+            for (int i = 0; i < mesh.VertexCount; i++)
+            {
+                var t = mesh.Tangents[i];
+                var n = Vector3.Normalize(mesh.Normals[i]);
+                var t3 = new Vector3(t.X, t.Y, t.Z);
+                float len = t3.Length();
+                Assert.InRange(len, 0.99f, 1.01f);
+                Assert.True(MathF.Abs(Vector3.Dot(n, t3)) < 1e-3f, $"Tangent not orthogonal to normal at vertex {i}.");
+                Assert.True(t.W == 1f || t.W == -1f, $"Invalid tangent handedness {t.W}.");
+            }
+        }
+
         private static void AssertGeometryInvariants(RawMesh mesh, bool checkRootWind)
         {
             Assert.True(mesh.VertexCount > 0);

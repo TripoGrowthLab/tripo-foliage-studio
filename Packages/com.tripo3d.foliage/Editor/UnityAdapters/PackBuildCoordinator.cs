@@ -125,11 +125,13 @@ namespace TripoFoliage.Editor.UnityAdapters
                 // Phase A: Pure in-memory build + staging validation (zero partial writes to Assets/ if anything fails!)
                 var built = PackBuilder.BuildPack(packSpec, bundles);
                 byte[] atlasPngBytes = _codec.EncodePng(built.Atlas.AtlasBaseMap);
+                byte[] normalAtlasPngBytes = _codec.EncodePng(built.Atlas.AtlasNormalMap);
 
                 // Write staging temp check in Library/TripoFoliage/build-tmp/
                 string tmpDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Library", "TripoFoliage", "build-tmp", packId));
                 Directory.CreateDirectory(tmpDir);
                 File.WriteAllBytes(Path.Combine(tmpDir, "Atlas_BaseMap.png"), atlasPngBytes);
+                File.WriteAllBytes(Path.Combine(tmpDir, "Atlas_NormalMap.png"), normalAtlasPngBytes);
 
                 // Phase B: Atomic batched publish into Assets/.../Generated/ preserving existing GUIDs
                 string genAssetRoot = $"{packAssetRoot}/Generated";
@@ -138,15 +140,21 @@ namespace TripoFoliage.Editor.UnityAdapters
                 Directory.CreateDirectory(Path.Combine(genFullRoot, "Prefabs"));
 
                 string atlasAssetPath = $"{genAssetRoot}/Atlas_BaseMap.png";
+                string normalAtlasAssetPath = $"{genAssetRoot}/Atlas_NormalMap.png";
                 string matAssetPath = $"{genAssetRoot}/PackMaterial.mat";
 
-                // 1. Write Atlas PNG in-place (preserves existing .meta GUID automatically; never write incomplete .meta)
+                // 1. Write BaseMap & NormalMap Atlas PNGs in-place (preserves existing .meta GUID automatically)
                 File.WriteAllBytes(ToFullPath(atlasAssetPath), atlasPngBytes);
+                File.WriteAllBytes(ToFullPath(normalAtlasAssetPath), normalAtlasPngBytes);
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 ConfigureAtlasTextureImporter(atlasAssetPath);
+                ConfigureNormalAtlasTextureImporter(normalAtlasAssetPath);
                 var atlasTex = AssetDatabase.LoadAssetAtPath<Texture2D>(atlasAssetPath);
                 if (atlasTex == null)
                     throw new InvalidOperationException($"Failed to load imported shared atlas texture at '{atlasAssetPath}'.");
+                var normalAtlasTex = AssetDatabase.LoadAssetAtPath<Texture2D>(normalAtlasAssetPath);
+                if (normalAtlasTex == null)
+                    throw new InvalidOperationException($"Failed to load imported shared normal atlas texture at '{normalAtlasAssetPath}'.");
 
                 // 2. Create or update shared PackMaterial in-place
                 var mat = AssetDatabase.LoadAssetAtPath<Material>(matAssetPath);
@@ -156,6 +164,8 @@ namespace TripoFoliage.Editor.UnityAdapters
                     mat = new Material(shader);
                     mat.enableInstancing = true;
                     mat.SetTexture("_BaseMap", atlasTex);
+                    mat.SetTexture("_BumpMap", normalAtlasTex);
+                    mat.SetFloat("_BumpScale", 0.85f);
                     AssetDatabase.CreateAsset(mat, matAssetPath);
                 }
                 else
@@ -163,6 +173,7 @@ namespace TripoFoliage.Editor.UnityAdapters
                     mat.shader = shader;
                     mat.enableInstancing = true;
                     mat.SetTexture("_BaseMap", atlasTex);
+                    mat.SetTexture("_BumpMap", normalAtlasTex);
                     EditorUtility.SetDirty(mat);
                 }
 
@@ -222,14 +233,19 @@ namespace TripoFoliage.Editor.UnityAdapters
 
             var verts = new Vector3[src.VertexCount];
             var norms = new Vector3[src.VertexCount];
+            var tans = new Vector4[src.VertexCount];
             var uv0 = new Vector2[src.VertexCount];
             var uv1 = new Vector2[src.VertexCount];
             var cols = new Color32[src.VertexCount];
 
+            bool hasTangents = src.Tangents.Count == src.VertexCount;
             for (int i = 0; i < src.VertexCount; i++)
             {
                 verts[i] = new Vector3(src.Positions[i].X, src.Positions[i].Y, src.Positions[i].Z);
                 norms[i] = new Vector3(src.Normals[i].X, src.Normals[i].Y, src.Normals[i].Z);
+                tans[i] = hasTangents
+                    ? new Vector4(src.Tangents[i].X, src.Tangents[i].Y, src.Tangents[i].Z, src.Tangents[i].W)
+                    : new Vector4(1f, 0f, 0f, 1f);
                 uv0[i] = new Vector2(src.Uv0[i].X, src.Uv0[i].Y);
                 uv1[i] = new Vector2(src.Uv1[i].X, src.Uv1[i].Y);
                 cols[i] = new Color32(src.Colors[i].R, src.Colors[i].G, src.Colors[i].B, src.Colors[i].A);
@@ -237,6 +253,7 @@ namespace TripoFoliage.Editor.UnityAdapters
 
             mesh.vertices = verts;
             mesh.normals = norms;
+            mesh.tangents = tans;
             mesh.uv = uv0;
             mesh.uv2 = uv1;
             mesh.colors32 = cols;
@@ -297,10 +314,24 @@ namespace TripoFoliage.Editor.UnityAdapters
         {
             if (AssetImporter.GetAtPath(assetPath) is TextureImporter ti)
             {
+                ti.textureType = TextureImporterType.Default;
                 ti.alphaIsTransparency = true;
                 ti.mipmapEnabled = true;
                 ti.wrapMode = TextureWrapMode.Clamp;
                 ti.sRGBTexture = true;
+                ti.maxTextureSize = 4096;
+                ti.SaveAndReimport();
+            }
+        }
+
+        private static void ConfigureNormalAtlasTextureImporter(string assetPath)
+        {
+            if (AssetImporter.GetAtPath(assetPath) is TextureImporter ti)
+            {
+                ti.textureType = TextureImporterType.NormalMap;
+                ti.mipmapEnabled = true;
+                ti.wrapMode = TextureWrapMode.Clamp;
+                ti.sRGBTexture = false;
                 ti.maxTextureSize = 4096;
                 ti.SaveAndReimport();
             }

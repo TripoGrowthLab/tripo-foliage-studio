@@ -153,6 +153,7 @@ namespace TripoFoliage.Core.IO
         public string Name { get; set; } = string.Empty;
         public List<Vector3> Positions { get; } = new List<Vector3>();
         public List<Vector3> Normals { get; } = new List<Vector3>();
+        public List<Vector4> Tangents { get; } = new List<Vector4>();
         public List<Vector2> Uv0 { get; } = new List<Vector2>();
         public List<Vector2> Uv1 { get; } = new List<Vector2>();
         public List<Color32Data> Colors { get; } = new List<Color32Data>();
@@ -207,11 +208,81 @@ namespace TripoFoliage.Core.IO
             }
         }
 
+        /// <summary>
+        /// Computes Lengyel per-vertex tangent vectors (tx, ty, tz, handedness) aligned with final UV0 space
+        /// for Unity URP normal mapping. Guarantees finite orthonormal fallback even on degenerate UV swatches.
+        /// </summary>
+        public void RecalculateTangents()
+        {
+            int vCount = Positions.Count;
+            Tangents.Clear();
+            if (vCount == 0) return;
+
+            var tan1 = new Vector3[vCount];
+            var tan2 = new Vector3[vCount];
+
+            for (int i = 0; i + 2 < Indices.Count; i += 3)
+            {
+                int i0 = Indices[i], i1 = Indices[i + 1], i2 = Indices[i + 2];
+                var p0 = Positions[i0];
+                var p1 = Positions[i1];
+                var p2 = Positions[i2];
+                var w0 = Uv0[i0];
+                var w1 = Uv0[i1];
+                var w2 = Uv0[i2];
+
+                float x1 = p1.X - p0.X, x2 = p2.X - p0.X;
+                float y1 = p1.Y - p0.Y, y2 = p2.Y - p0.Y;
+                float z1 = p1.Z - p0.Z, z2 = p2.Z - p0.Z;
+
+                float s1 = w1.X - w0.X, s2 = w2.X - w0.X;
+                float t1 = w1.Y - w0.Y, t2 = w2.Y - w0.Y;
+
+                float denom = s1 * t2 - s2 * t1;
+                if (MathF.Abs(denom) < 1e-8f) continue;
+
+                float r = 1.0f / denom;
+                var sdir = new Vector3((t2 * x1 - t1 * x2) * r, (t2 * y1 - t1 * y2) * r, (t2 * z1 - t1 * z2) * r);
+                var tdir = new Vector3((s1 * x2 - s2 * x1) * r, (s1 * y2 - s2 * y1) * r, (s1 * z2 - s2 * z1) * r);
+
+                tan1[i0] += sdir; tan1[i1] += sdir; tan1[i2] += sdir;
+                tan2[i0] += tdir; tan2[i1] += tdir; tan2[i2] += tdir;
+            }
+
+            for (int i = 0; i < vCount; i++)
+            {
+                var n = i < Normals.Count && Normals[i].LengthSquared() > 1e-8f
+                    ? Vector3.Normalize(Normals[i])
+                    : Vector3.UnitY;
+                var t = tan1[i];
+                // Gram-Schmidt orthogonalize
+                var ortho = t - n * Vector3.Dot(n, t);
+                float len = ortho.Length();
+                if (len < 1e-6f)
+                {
+                    // Orthonormal fallback perpendicular to N (e.g. solid swatch stem)
+                    var refAxis = MathF.Abs(n.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX;
+                    ortho = Vector3.Normalize(Vector3.Cross(refAxis, n));
+                    Tangents.Add(new Vector4(ortho.X, ortho.Y, ortho.Z, 1f));
+                }
+                else
+                {
+                    ortho /= len;
+                    float handedness = Vector3.Dot(Vector3.Cross(n, ortho), tan2[i]) < 0f ? -1f : 1f;
+                    Tangents.Add(new Vector4(ortho.X, ortho.Y, ortho.Z, handedness));
+                }
+            }
+        }
+
         public void Append(RawMesh other)
         {
             int baseIdx = Positions.Count;
             Positions.AddRange(other.Positions);
             Normals.AddRange(other.Normals);
+            if (other.Tangents.Count == other.Positions.Count)
+                Tangents.AddRange(other.Tangents);
+            else
+                for (int i = 0; i < other.Positions.Count; i++) Tangents.Add(new Vector4(1f, 0f, 0f, 1f));
             Uv0.AddRange(other.Uv0);
             Uv1.AddRange(other.Uv1);
             Colors.AddRange(other.Colors);
@@ -225,6 +296,7 @@ namespace TripoFoliage.Core.IO
             var copy = new RawMesh { Name = Name, BoundsMin = BoundsMin, BoundsMax = BoundsMax };
             copy.Positions.AddRange(Positions);
             copy.Normals.AddRange(Normals);
+            copy.Tangents.AddRange(Tangents);
             copy.Uv0.AddRange(Uv0);
             copy.Uv1.AddRange(Uv1);
             copy.Colors.AddRange(Colors);

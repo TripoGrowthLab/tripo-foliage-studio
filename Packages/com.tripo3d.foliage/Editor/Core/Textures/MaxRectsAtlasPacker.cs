@@ -24,6 +24,7 @@ namespace TripoFoliage.Core.Textures
     public sealed class AtlasPackResult
     {
         public RgbaImage AtlasBaseMap { get; set; } = null!;
+        public RgbaImage AtlasNormalMap { get; set; } = null!;
         public string AtlasInputDigest { get; set; } = string.Empty;
         /// <summary>Unity bottom-left normalized UV rect per TileId.</summary>
         public Dictionary<string, NormalizedRect> TileUvRects { get; set; } = new Dictionary<string, NormalizedRect>();
@@ -60,7 +61,8 @@ namespace TripoFoliage.Core.Textures
                 CoreConstants.CoreAlgoVersion,
                 atlasRes.ToString(CultureInfo.InvariantCulture),
                 packSpec.TargetTexelDensityPxPerMeter.ToString(CultureInfo.InvariantCulture),
-                totalPad.ToString(CultureInfo.InvariantCulture)
+                totalPad.ToString(CultureInfo.InvariantCulture),
+                packSpec.NormalMapStrength.ToString("F2", CultureInfo.InvariantCulture)
             };
 
             foreach (var t in ordered)
@@ -107,6 +109,8 @@ namespace TripoFoliage.Core.Textures
 
             var freeRects = new List<(int X, int Y, int W, int H)> { (0, 0, atlasRes, atlasRes) };
             var atlasPixels = new byte[atlasRes * atlasRes * 4];
+            var normalAtlasPixels = new byte[atlasRes * atlasRes * 4];
+            NormalMapGenerator.FillNeutral(normalAtlasPixels);
             var uvRects = new Dictionary<string, NormalizedRect>(StringComparer.Ordinal);
 
             foreach (var item in packOrder)
@@ -149,8 +153,16 @@ namespace TripoFoliage.Core.Textures
                 // Split overlapping free rects (MaxRects)
                 SplitFreeRects(freeRects, placed.X, placed.Y, boxW, boxH);
 
-                // Blit image into atlas at (px, py)
+                // Blit albedo image into atlas at (px, py)
                 BlitWithBoundedDilation(atlasPixels, atlasRes, item.Resized, px, py, dilationPx, item.Input.ForceOpaqueAlpha);
+
+                // Synthesize pixel-aligned tangent-space normal tile ($0 cost) and blit into normal atlas at exact same (px, py)
+                var normalTile = NormalMapGenerator.GenerateTileNormalMap(
+                    item.Resized,
+                    packSpec.NormalMapStrength,
+                    isOpaqueTile: item.Input.ForceOpaqueAlpha,
+                    isSwatch: item.Input.IsSwatch);
+                BlitWithBoundedDilation(normalAtlasPixels, atlasRes, normalTile, px, py, dilationPx, opaqueTile: true);
 
                 // Convert top-down pixel rect (px, py, W, H) to Unity bottom-left normalized UV rect
                 float u0 = px / (float)atlasRes;
@@ -163,6 +175,7 @@ namespace TripoFoliage.Core.Textures
             return new AtlasPackResult
             {
                 AtlasBaseMap = new RgbaImage(atlasRes, atlasRes, atlasPixels),
+                AtlasNormalMap = new RgbaImage(atlasRes, atlasRes, normalAtlasPixels),
                 AtlasInputDigest = DigestUtility.Sha256String(string.Join("\n", digestParts)),
                 TileUvRects = uvRects
             };

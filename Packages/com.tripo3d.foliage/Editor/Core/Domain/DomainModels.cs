@@ -13,7 +13,7 @@ namespace TripoFoliage.Core.Domain
     public static class CoreConstants
     {
         public const int CurrentSchemaVersion = 1;
-        public const string CoreAlgoVersion = "0.4.0";
+        public const string CoreAlgoVersion = "0.5.0";
     }
 
     public enum TripoRegion
@@ -140,6 +140,8 @@ namespace TripoFoliage.Core.Domain
         public int AtlasResolution { get; set; } = 2048;
         public int TargetTexelDensityPxPerMeter { get; set; } = 1024;
         public int AtlasPaddingPx { get; set; } = 8; // 4px dilation + 4px gutter
+        /// <summary>Zero-cost ($0) local tangent-space normal map strength synthesized from leaf/petal tiles.</summary>
+        public float NormalMapStrength { get; set; } = 1.6f;
 
         public void Validate()
         {
@@ -151,6 +153,8 @@ namespace TripoFoliage.Core.Domain
                 throw new InvalidOperationException("TargetTexelDensityPxPerMeter out of range [64, 2048].");
             if (AtlasPaddingPx < 4 || AtlasPaddingPx > 32)
                 throw new InvalidOperationException("AtlasPaddingPx out of range [4, 32].");
+            if (NormalMapStrength < 0f || NormalMapStrength > 4.0f)
+                throw new InvalidOperationException("NormalMapStrength out of range [0, 4].");
         }
     }
 
@@ -159,7 +163,12 @@ namespace TripoFoliage.Core.Domain
     public enum PlantKind
     {
         Blade,
-        HybridFlower
+        HybridFlower,
+        /// <summary>
+        /// Economy ($0.10) flower mode with 0 cloud 3D calls:
+        /// 2D rosette leaves + procedural 3D stem + sculpted multi-layer cupped 2D botanical blossom.
+        /// </summary>
+        CardFlower
     }
 
     public enum BladeGeometryMode
@@ -302,6 +311,39 @@ namespace TripoFoliage.Core.Domain
         public float[] HeadAttachEulerDeg { get; set; } = new[] { 0f, 0f, 0f };
     }
 
+    public sealed class CardFlowerPayload : PlantPayload
+    {
+        public override PlantKind Kind => PlantKind.CardFlower;
+        public BladePayload LeafConfig { get; set; } = new BladePayload
+        {
+            BladeMode = BladeGeometryMode.TightCutout,
+            ClusterBladeCount = 6,
+            SegmentsPerBlade = 4,
+            BendAngleDeg = 46f,
+            OutwardTiltMinDeg = 22f,
+            OutwardTiltMaxDeg = 54f,
+            ClusterRadiusMeters = 0.025f,
+            FluffyNormalBlend = 0.50f
+        };
+
+        public int StemSides { get; set; } = 4;
+        public float StemHeightRatio { get; set; } = 0.72f;
+        public float StemBaseRadiusMeters { get; set; } = 0.008f;
+        public float StemTipRadiusMeters { get; set; } = 0.004f;
+        public float StemCurveMeters { get; set; } = 0.03f;
+
+        /// <summary>Scale multiplier for the sculpted 2D blossom disc.</summary>
+        public float HeadScale { get; set; } = 1.05f;
+        /// <summary>Parabolic corolla cup depth (positive = edges curve upward like a poppy/daisy bowl).</summary>
+        public float CupDepth { get; set; } = 0.26f;
+        /// <summary>Natural pitch tilt in degrees so the blossom faces both sky and low camera angles.</summary>
+        public float NaturalTiltDeg { get; set; } = 20f;
+        /// <summary>Adds a rotated inner corolla petal layer at LOD0/LOD1 for volumetric side silhouette.</summary>
+        public bool LayeredCorolla { get; set; } = true;
+        /// <summary>Subdivision grid per axis at LOD0 (e.g. 4 => 4x4 quads = 32 tris per layer).</summary>
+        public int GridResolutionLod0 { get; set; } = 4;
+    }
+
     [JsonConverter(typeof(PlantSpecJsonConverter))]
     public sealed class PlantSpec
     {
@@ -351,6 +393,15 @@ namespace TripoFoliage.Core.Domain
                 if (hf.StemSides < 3 || hf.StemSides > 8)
                     throw new InvalidOperationException("StemSides must be in [3, 8].");
             }
+            else if (Payload is CardFlowerPayload cf)
+            {
+                if (cf.StemSides < 3 || cf.StemSides > 8)
+                    throw new InvalidOperationException("CardFlower StemSides must be in [3, 8].");
+                if (cf.GridResolutionLod0 < 2 || cf.GridResolutionLod0 > 8)
+                    throw new InvalidOperationException("CardFlower GridResolutionLod0 must be in [2, 8].");
+                if (cf.CupDepth < -0.6f || cf.CupDepth > 0.8f)
+                    throw new InvalidOperationException("CardFlower CupDepth must be in [-0.6, 0.8].");
+            }
         }
     }
 
@@ -391,6 +442,7 @@ namespace TripoFoliage.Core.Domain
             {
                 PlantKind.Blade => payloadTok.ToObject<BladePayload>(serializer) ?? throw new JsonSerializationException("Invalid Blade payload."),
                 PlantKind.HybridFlower => payloadTok.ToObject<HybridFlowerPayload>(serializer) ?? throw new JsonSerializationException("Invalid HybridFlower payload."),
+                PlantKind.CardFlower => payloadTok.ToObject<CardFlowerPayload>(serializer) ?? throw new JsonSerializationException("Invalid CardFlower payload."),
                 _ => throw new JsonSerializationException($"Unsupported PlantKind: {kind}")
             };
 

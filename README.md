@@ -8,38 +8,46 @@ Open-source (MIT) Unity 6 URP Editor plugin that turns a **single plant photo** 
 
 ![Pipeline Overview — Source Photo to Specimen Sheet, Shared Atlas, SceneView Brush, and Meadow](docs/media/pipeline-keyframes.jpg)
 
-## Highlights
+## Highlights (v0.2.0)
 
-- **Single-Key Tripo OpenAPI v3 Pipeline**: Uses Tripo's native transparent-background 2D generation (`chat_image_2.5_flare`, 2K PNG, `$0.10`) and low-poly 3D (`v3.1-20260211` `smart_low_poly` + `delight`, GLB 2.0, `$0.40`).
-- **Morphology-Aware Routing**:
-  - `Blade` (grass, wheat, ferns): **0 cloud 3D calls** (`$0.10` / species). Curved V-midrib strips (`CurvedStrip`) or tight contour meshes (`TightCutout`) with parameterized 3-level LODs.
-  - `HybridFlower` (poppy, tulip, daisy): 2D separated leaves + procedural 3–5 sided 3D tapered stem + Tripo 3D flower head mounted onto the exact stem tip with **shared stem-tip rigid world-space wind** (zero tearing in heavy wind).
-- **Shared Pack Texture Atlas**: Packs 2D leaf crops, stem color swatches, and 3D GLB baseColor textures into a single shared Atlas with bounded 4px dilation + 4px gutter and deterministic UV0 remapping.
-- **Zero-Engine-Dependency Core**: `Packages/com.tripo3d.foliage/Editor/Core` targets `.NET Standard 2.1` (`noEngineReferences: true`), verified headlessly via xUnit Oracle tests and an offline CLI.
+- **Single-Key Tripo OpenAPI v3 Pipeline**: Uses Tripo's native transparent-background 2D generation (`chat_image_2.5_flare`, 2K PNG, `$0.10`) and optional low-poly 3D (`v3.1-20260211` `smart_low_poly` + `delight`, GLB 2.0, `$0.40`).
+- **Three Morphology-Aware Cost Tiers**:
+  - **`Blade` (`$0.10` · 0 cloud 3D calls)**: Grass, wheat, and ferns — curved V-midrib strips (`CurvedStrip`) or tight contour cutouts (`TightCutout`) with parameterized 3-level LODs.
+  - **`CardFlower` (`$0.10` · 0 cloud 3D calls — NEW in v0.2)**: Economy botanical flowers (daisies, poppies, wildflowers) built from 2D rosette leaves + procedural 3D tapered stem + **sculpted multi-layer parabolic-cupped 2D blossom** (~186 tris at LOD0) with anti-tear rigid stem-tip wind. Looks volumetric even at ground-level side angles, and upgrades to 3D GLB anytime.
+  - **`HybridFlower` (`$0.50` · Hero 3D)**: Full volumetric Tripo 3D flower buds/heads (tulips, roses, hero flora) mounted onto the exact stem tip with shared stem-tip rigid wind.
+- **Zero-Cost (`$0`) Shared Tangent-Space Normal Map Atlas (NEW in v0.2)**: Pure C# alpha-aware Scharr luminance + silhouette edge-bevel normal synthesis packs `Atlas_NormalMap.png` pixel-aligned with `Atlas_BaseMap.png`, paired with Lengyel orthonormal mesh tangents and `_BumpMap` in the 4-pass URP shader — crisp leaf veins and petal relief at `$0` extra API cost.
+- **Shared Pack Texture Atlas**: Packs 2D leaf crops, stem swatches, and 3D GLB baseColor textures into a single shared 2048² Atlas with bounded 4px dilation + 4px gutter and deterministic UV0 remapping.
+- **Zero-Engine-Dependency Core**: `Packages/com.tripo3d.foliage/Editor/Core` targets `.NET Standard 2.1` (`noEngineReferences: true`), verified headlessly via 13 xUnit Oracle tests and an offline CLI.
 - **Anti-Double-Billing Ledger**: 4-dimensional orthogonal `ProviderTask` facts (`remoteState`, `billingState`, `artifactState`, `resolution`) stored outside `Library/`, with `external_task_id` reconciliation against `GET /v3/account/usage/history`.
+
+### v0.2 Macro Close-Up: `$0` Normal Atlas + `$0.10` Sculpted `CardFlower` vs `$0.50` 3D Tulip
+
+![Unity 6 URP Macro Close-Up — $0.10 Sculpted Daisies & Poppies (CardFlower), $0.50 3D Tulips, and $0 Auto Normal-Mapped Grass & Ferns](docs/media/v02-normal-cardflower-macro.jpg)
+
+![Low Side-Angle View — Multi-Layer Cupped $0.10 CardFlower Blossoms with True 3D Silhouette Depth](docs/media/v02-cardflower-side.jpg)
 
 ## Real 5-Species Cost Breakdown
 
 Every cloud call below was executed against Tripo OpenAPI v3 (`https://openapi.tripo3d.ai/v3`) using a single `TRIPO_API_KEY`. Full machine-readable audit log: [COST-LOG.csv](./COST-LOG.csv).
 
-| Species | Morphology | 2D Sheet (`chat_image_2.5_flare`) | 3D Head (`v3.1-20260211` `smart_low_poly` + `delight`) | Total Cost |
-| --- | --- | --- | --- | --- |
-| Meadow Grass | `Blade` | `$0.10` (5 separated blades, ignored dragonfly) | `$0.00` (0 cloud 3D calls) | **`$0.10`** |
-| Wood Fern | `Blade` | `$0.10` (3 arching fronds) | `$0.00` (0 cloud 3D calls) | **`$0.10`** |
-| Field Poppy | `HybridFlower` | `$0.10` (head + stem + 2 leaves) | `$0.40` (900-tri delighted GLB) | **`$0.50`** |
-| Red Tulip | `HybridFlower` | `$0.10` (cupped bud + 3 leaves) | `$0.40` (900-tri delighted GLB) | **`$0.50`** |
-| Oxeye Daisy | `HybridFlower` | `$0.10` (daisy head + 3 leaves) | `$0.40` (900-tri delighted GLB) | **`$0.50`** |
-| **5-Species Meadow Pack** | **22 Atlas Tiles → 1× 2048² Atlas, 1 Material, 3 LODs** | `$0.50` | `$1.20` | **`$1.70`** |
+| Species | Morphology | 2D Sheet (`chat_image_2.5_flare`) | 3D Head (`v3.1-20260211` optional) | Normal Map Atlas | Total Cost |
+| --- | --- | --- | --- | --- | --- |
+| Meadow Grass | `Blade` | `$0.10` (5 separated blades, ignored dragonfly) | `$0.00` | `$0.00` (local C#) | **`$0.10`** |
+| Wood Fern | `Blade` | `$0.10` (3 arching fronds) | `$0.00` | `$0.00` (local C#) | **`$0.10`** |
+| Oxeye Daisy | `CardFlower` *(or `HybridFlower`)* | `$0.10` (head + 3 leaves) | `$0.00` *(opt. `$0.40`)* | `$0.00` (local C#) | **`$0.10`** *(or `$0.50`)* |
+| Field Poppy | `CardFlower` *(or `HybridFlower`)* | `$0.10` (head + stem + 2 leaves) | `$0.00` *(opt. `$0.40`)* | `$0.00` (local C#) | **`$0.10`** *(or `$0.50`)* |
+| Red Tulip | `HybridFlower` | `$0.10` (cupped bud + 3 leaves) | `$0.40` (900-tri delighted GLB) | `$0.00` (local C#) | **`$0.50`** |
+| **5-Species Meadow Pack** | **1× 2048² BaseMap + 1× 2048² NormalMap, 1 Material, 3 LODs** | `$0.50` | `$0.00 – $1.20` | **`$0.00`** | **`$0.50 – $1.70`** |
 
-> Local rebuilds (blade curvature, LOD ratios, clump density, Atlas repacking, wind tuning, SceneView brush painting) are **100% deterministic C# and always `$0.00`**.
+> Local rebuilds (blade curvature, flower cup depth, Normal Map strength, LOD ratios, switching `CardFlower ↔ HybridFlower`, Atlas repacking, wind tuning, SceneView brush painting) are **100% deterministic C# and always `$0.00`**.
 
 ## Verified on Unity 6 LTS (URP)
 
 - Tested end-to-end on **Unity `6000.3.30f1` LTS (URP, Apple Silicon)**:
-  - **15,021 instances** across 5 species sharing **1× 2048×2048 Atlas** & **1 URP Material** via `Graphics.RenderMeshInstanced` + `RenderPipelineManager.beginCameraRendering`
-  - **4-Pass URP Shader** (`ForwardLit` + `ShadowCaster` + `DepthOnly` + `DepthNormals`) with synchronized world-space wind, diffuse wrap lighting, backlit translucency, and biome patch color variation
-  - **Deterministic GUIDs** across repeated `PackBuildCoordinator` rebuilds
-  - **11/11 xUnit Oracle tests** (`SharpGLTF.Core` reference cross-check against real Tripo GLB, MaxRects packing, anti-double-billing state invariants)
+  - **15,021 instances** across 5 species sharing **1× 2048×2048 BaseMap Atlas + 1× 2048×2048 NormalMap Atlas** & **1 URP Material** via `Graphics.RenderMeshInstanced` + `RenderPipelineManager.beginCameraRendering`
+  - **4-Pass URP Shader** (`ForwardLit` + `ShadowCaster` + `DepthOnly` + `DepthNormals`) with tangent-space `_BumpMap`, synchronized world-space wind, diffuse wrap lighting, backlit translucency, and biome patch color variation
+  - **Deterministic GUIDs** across repeated `PackBuildCoordinator` rebuilds (BaseMap, NormalMap, Material, Meshes, Prefabs)
+  - **13/13 xUnit Oracle tests** (`SharpGLTF.Core` reference cross-check against real Tripo GLB, `NormalMapGenerator` slope-sign checks, `CardFlower` cup-depth & orthonormal tangent invariants, MaxRects packing, anti-double-billing state invariants)
 
 ## Install in Unity 6 (URP)
 

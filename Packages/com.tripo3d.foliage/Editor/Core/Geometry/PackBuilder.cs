@@ -60,6 +60,10 @@ namespace TripoFoliage.Core.Geometry
                 {
                     lodOut = BladeMeshBuilder.BuildBladePlant(b.Spec, b.Sheet2D, b.Spec.Adopted2D.Sha256);
                 }
+                else if (b.Spec.Kind == PlantKind.CardFlower)
+                {
+                    lodOut = CardFlowerAssembler.AssembleCardFlower(b.Spec, b.Sheet2D, b.Spec.Adopted2D.Sha256);
+                }
                 else
                 {
                     var adopted3D = b.Spec.GetAdopted3D()
@@ -91,6 +95,7 @@ namespace TripoFoliage.Core.Geometry
                 for (int i = 0; i < lodOut.Lods.Length; i++)
                 {
                     MaxRectsAtlasPacker.RemapMeshUv0(lodOut.Lods[i], atlas.TileUvRects);
+                    lodOut.Lods[i].RecalculateTangents();
                 }
 
                 var plantTileRects = lodOut.TileInputs.ToDictionary(

@@ -23,6 +23,14 @@ namespace TripoFoliage.Core.Api
                        $"Arrange {count} completely separated non-overlapping {unit} side by side with generous empty transparent space between every piece.";
             }
 
+            if (spec.Kind == PlantKind.CardFlower)
+            {
+                return $"{style.PromptPrefix} Based on the {speciesDesc} in the reference photo, ignore background scenery. " +
+                       "Arrange 4 completely separated non-overlapping parts with generous empty transparent space between them: " +
+                       "top-center one open front-facing blossom flower head showing rich symmetrical petals and detailed center clearly, " +
+                       "and at the bottom row three completely separate upright parts: two individual green leaves and one straight green stem.";
+            }
+
             // HybridFlower: 3/4 side-view flower head with visible green calyx on top-center, plus separated stem & leaves below
             return $"{style.PromptPrefix} Based on the {speciesDesc} in the reference photo, ignore background scenery. " +
                    "Arrange 4 completely separated non-overlapping parts with generous empty transparent space between them: " +

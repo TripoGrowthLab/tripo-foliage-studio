@@ -117,7 +117,7 @@ namespace TripoFoliage.Core.Geometry
                 });
             }
 
-            if (kind == PlantKind.HybridFlower && result.Count > 0)
+            if ((kind == PlantKind.HybridFlower || kind == PlantKind.CardFlower) && result.Count > 0)
             {
                 // Pick FlowerHead: highest component in upper half with widest/most compact aspect ratio
                 var headCandidate = result

@@ -88,9 +88,15 @@ namespace TripoFoliage.Core.Geometry
 
             // 4. Build stem curve + tip anchor & shared wind phase
             const float plantSharedPhase = 0.37f;
-            var (stemLod0, tipPos, tipTangent, tipWindR) = BuildStemTube(stemTileId, hf, stemH, spec.WindPreset, plantSharedPhase, segments: 5, sides: hf.StemSides);
-            var (stemLod1, _, _, _) = BuildStemTube(stemTileId, hf, stemH, spec.WindPreset, plantSharedPhase, segments: 3, sides: Math.Max(3, hf.StemSides - 1));
-            var (stemLod2, _, _, _) = BuildStemTube(stemTileId, hf, stemH, spec.WindPreset, plantSharedPhase, segments: 2, sides: 3);
+            var (stemLod0, tipPos, tipTangent, tipWindR) = BuildStemTube(
+                stemTileId, hf.StemBaseRadiusMeters, hf.StemTipRadiusMeters, hf.StemCurveMeters,
+                stemH, spec.WindPreset, plantSharedPhase, segments: 5, sides: hf.StemSides);
+            var (stemLod1, _, _, _) = BuildStemTube(
+                stemTileId, hf.StemBaseRadiusMeters, hf.StemTipRadiusMeters, hf.StemCurveMeters,
+                stemH, spec.WindPreset, plantSharedPhase, segments: 3, sides: Math.Max(3, hf.StemSides - 1));
+            var (stemLod2, _, _, _) = BuildStemTube(
+                stemTileId, hf.StemBaseRadiusMeters, hf.StemTipRadiusMeters, hf.StemCurveMeters,
+                stemH, spec.WindPreset, plantSharedPhase, segments: 2, sides: 3);
 
             // 5. Align & rig 3D flower head LOD0, then safely simplify for LOD1/LOD2
             var headLod0 = PrepareMountedFlowerHead(flowerHeadGlb.Mesh, headTileId, headH, tipPos, tipTangent, tipWindR, plantSharedPhase, hf);
@@ -134,9 +140,11 @@ namespace TripoFoliage.Core.Geometry
             };
         }
 
-        private static (RawMesh Mesh, Vector3 TipPos, Vector3 TipTangent, float TipWindR) BuildStemTube(
+        internal static (RawMesh Mesh, Vector3 TipPos, Vector3 TipTangent, float TipWindR) BuildStemTube(
             string tileId,
-            HybridFlowerPayload hf,
+            float baseRadiusMeters,
+            float tipRadiusMeters,
+            float curveMeters,
             float stemHeight,
             WindPreset wind,
             float sharedPhase,
@@ -146,8 +154,8 @@ namespace TripoFoliage.Core.Geometry
             var mesh = new RawMesh { Name = tileId };
             int rings = segments + 1;
 
-            Vector3 EvalCenter(float t) => new Vector3(0f, stemHeight * t, hf.StemCurveMeters * t * t);
-            Vector3 EvalTangent(float t) => Vector3.Normalize(new Vector3(0f, stemHeight, 2f * hf.StemCurveMeters * t));
+            Vector3 EvalCenter(float t) => new Vector3(0f, stemHeight * t, curveMeters * t * t);
+            Vector3 EvalTangent(float t) => Vector3.Normalize(new Vector3(0f, stemHeight, 2f * curveMeters * t));
 
             for (int r = 0; r < rings; r++)
             {
@@ -156,7 +164,7 @@ namespace TripoFoliage.Core.Geometry
                 var tangent = EvalTangent(t);
                 var right = Vector3.UnitX;
                 var forward = Vector3.Normalize(Vector3.Cross(right, tangent));
-                float radius = hf.StemBaseRadiusMeters * (1f - t) + hf.StemTipRadiusMeters * t;
+                float radius = baseRadiusMeters * (1f - t) + tipRadiusMeters * t;
 
                 float bendW = SmoothStep(wind.RootAnchorRatio, 1.0f, t);
                 float windR = bendW * bendW;
@@ -306,7 +314,7 @@ namespace TripoFoliage.Core.Geometry
             return head;
         }
 
-        private static Quaternion RotationFromTo(Vector3 from, Vector3 to)
+        internal static Quaternion RotationFromTo(Vector3 from, Vector3 to)
         {
             from = Vector3.Normalize(from);
             to = Vector3.Normalize(to);

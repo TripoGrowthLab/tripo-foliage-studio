@@ -118,6 +118,7 @@ namespace TripoFoliage.Editor.UI
                 var pack = PackBuildCoordinator.LoadOrCreatePack(_packId);
                 _packId = EditorGUILayout.TextField("Pack ID", _packId);
                 pack.AtlasResolution = EditorGUILayout.IntPopup("Atlas Resolution", pack.AtlasResolution, new[] { "1024", "2048", "4096" }, new[] { 1024, 2048, 4096 });
+                pack.NormalMapStrength = EditorGUILayout.Slider("Auto Normal Strength ($0)", pack.NormalMapStrength, 0f, 3.0f);
                 pack.Style.PromptPrefix = EditorGUILayout.TextField("Style Prompt Prefix", pack.Style.PromptPrefix);
 
                 using (new EditorGUILayout.HorizontalScope())
@@ -150,6 +151,13 @@ namespace TripoFoliage.Editor.UI
             {
                 _newPlantName = EditorGUILayout.TextField("Display Name", _newPlantName);
                 _newPlantKind = (PlantKind)EditorGUILayout.EnumPopup("Morphology", _newPlantKind);
+                string costHint = _newPlantKind switch
+                {
+                    PlantKind.Blade => "Est. cost: $0.10 (2D Sheet only · 0 cloud 3D calls)",
+                    PlantKind.CardFlower => "Est. cost: $0.10 (Sculpted cupped 2D blossom + 3D stem · 0 cloud 3D calls)",
+                    _ => "Est. cost: $0.50 (2D Sheet $0.10 + Tripo 3D flower head $0.40)"
+                };
+                EditorGUILayout.LabelField("Cost Tier", costHint, EditorStyles.miniLabel);
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     EditorGUILayout.TextField("Source Photo", _newPhotoPath);
@@ -182,7 +190,12 @@ namespace TripoFoliage.Editor.UI
                         Kind = _newPlantKind,
                         SpeciesPromptHint = _newPlantName.Trim(),
                         OptionalSourcePhoto = new OptionalPhotoRef { Sha256 = sha, OriginalFileName = Path.GetFileName(_newPhotoPath) },
-                        Payload = _newPlantKind == PlantKind.Blade ? (PlantPayload)new BladePayload() : new HybridFlowerPayload()
+                        Payload = _newPlantKind switch
+                        {
+                            PlantKind.Blade => (PlantPayload)new BladePayload(),
+                            PlantKind.CardFlower => new CardFlowerPayload(),
+                            _ => new HybridFlowerPayload()
+                        }
                     };
                     PackBuildCoordinator.SavePlantSpec(_packId, spec);
                     _statusMessage = $"Created PlantSpec '{id}'. Click 'Generate 2D Sheet ($0.10)' below.";
@@ -263,6 +276,15 @@ namespace TripoFoliage.Editor.UI
                         {
                             if (GUILayout.Button("Adopt 3D Candidate"))
                                 Adopt3DCandidate(spec, proj.Cloud3D.CandidateArtifactSha256, dig3D);
+                        }
+
+                        if (spec.Kind == PlantKind.CardFlower && GUILayout.Button("Upgrade to 3D Head ($0.40)"))
+                        {
+                            SwitchFlowerMode(spec, toHybrid3D: true);
+                        }
+                        else if (spec.Kind == PlantKind.HybridFlower && GUILayout.Button("Switch to $0.10 CardFlower ($0)"))
+                        {
+                            SwitchFlowerMode(spec, toHybrid3D: false);
                         }
                     }
 
@@ -574,6 +596,41 @@ namespace TripoFoliage.Editor.UI
             spec.SpecVersion++;
             PackBuildCoordinator.SavePlantSpec(_packId, spec);
             _statusMessage = "Adopted 3D flower head GLB into Assets/.../Sources/. Click Rebuild Shared Atlas to paint!";
+        }
+
+        private void SwitchFlowerMode(PlantSpec spec, bool toHybrid3D)
+        {
+            if (toHybrid3D && spec.Payload is CardFlowerPayload cf)
+            {
+                spec.Kind = PlantKind.HybridFlower;
+                spec.Payload = new HybridFlowerPayload
+                {
+                    LeafConfig = cf.LeafConfig,
+                    StemSides = cf.StemSides,
+                    StemHeightRatio = cf.StemHeightRatio,
+                    StemBaseRadiusMeters = cf.StemBaseRadiusMeters,
+                    StemTipRadiusMeters = cf.StemTipRadiusMeters,
+                    StemCurveMeters = cf.StemCurveMeters,
+                    HeadScale = cf.HeadScale
+                };
+            }
+            else if (!toHybrid3D && spec.Payload is HybridFlowerPayload hf)
+            {
+                spec.Kind = PlantKind.CardFlower;
+                spec.Payload = new CardFlowerPayload
+                {
+                    LeafConfig = hf.LeafConfig,
+                    StemSides = hf.StemSides,
+                    StemHeightRatio = hf.StemHeightRatio,
+                    StemBaseRadiusMeters = hf.StemBaseRadiusMeters,
+                    StemTipRadiusMeters = hf.StemTipRadiusMeters,
+                    StemCurveMeters = hf.StemCurveMeters,
+                    HeadScale = hf.HeadScale
+                };
+            }
+            spec.SpecVersion++;
+            PackBuildCoordinator.SavePlantSpec(_packId, spec);
+            _statusMessage = $"Switched '{spec.DisplayName}' to {spec.Kind}. Click Rebuild Shared Atlas ($0) to apply.";
         }
 
         private void EnsurePreviewLoaded(string pngPath, string sha)

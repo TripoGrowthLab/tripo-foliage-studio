@@ -3,6 +3,8 @@ Shader "TripoFoliage/URP Foliage Lit"
     Properties
     {
         _BaseMap ("Shared Atlas BaseMap", 2D) = "white" {}
+        [Normal] _BumpMap ("Shared Atlas NormalMap", 2D) = "bump" {}
+        _BumpScale ("Normal Map Strength", Range(0.0, 2.0)) = 0.85
         _BaseColor ("Tint Color", Color) = (1, 1, 1, 1)
         _Cutoff ("Alpha Clip Threshold", Range(0.05, 0.95)) = 0.42
         _Smoothness ("Smoothness", Range(0.0, 1.0)) = 0.22
@@ -44,9 +46,12 @@ Shader "TripoFoliage/URP Foliage Lit"
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
+        TEXTURE2D(_BumpMap);
+        SAMPLER(sampler_BumpMap);
 
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
+            half _BumpScale;
             half4 _BaseColor;
             half _Cutoff;
             half _Smoothness;
@@ -99,6 +104,7 @@ Shader "TripoFoliage/URP Foliage Lit"
             {
                 float4 positionOS : POSITION;
                 float3 normalOS   : NORMAL;
+                float4 tangentOS  : TANGENT;
                 float2 uv0        : TEXCOORD0;
                 float2 uv1        : TEXCOORD1;
                 float4 color      : COLOR;
@@ -113,6 +119,7 @@ Shader "TripoFoliage/URP Foliage Lit"
                 float3 normalWS   : TEXCOORD2;
                 half4  foliageData : TEXCOORD3; // x=groundAO, y=windWeight, z=gustFactor, w=isMountedHead
                 float  fogFactor  : TEXCOORD4;
+                half4  tangentWS  : TEXCOORD5;  // xyz=tangentWS, w=sign
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -133,6 +140,9 @@ Shader "TripoFoliage/URP Foliage Lit"
                 output.positionWS = posWS;
                 output.positionCS = TransformWorldToHClip(posWS);
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                half3 tanWS = (half3)TransformObjectToWorldDir(input.tangentOS.xyz);
+                half tanSign = (half)(input.tangentOS.w * GetOddNegativeScale());
+                output.tangentWS = half4(tanWS, tanSign);
                 output.uv = TRANSFORM_TEX(input.uv0, _BaseMap);
                 output.foliageData = half4(
                     (half)input.color.a,
@@ -164,7 +174,13 @@ Shader "TripoFoliage/URP Foliage Lit"
                 half rootBlend = saturate(1.0h - (rawAO - 0.42h) * 2.6h) * _GroundBlendStrength * (1.0h - isHead);
                 albedo = lerp(albedo, _GroundBlendColor.rgb, rootBlend);
 
-                float3 normalWS = normalize(input.normalWS);
+                float3 geomNormalWS = normalize(input.normalWS);
+                float3 tangentWS = normalize((float3)input.tangentWS.xyz);
+                // Re-orthogonalize tangent against interpolated fluffy normal so TBN frame stays strictly orthonormal
+                tangentWS = normalize(tangentWS - geomNormalWS * dot(geomNormalWS, tangentWS));
+                float3 bitangentWS = cross(geomNormalWS, tangentWS) * (float)input.tangentWS.w;
+                half3 normalTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, input.uv), _BumpScale);
+                float3 normalWS = normalize(TransformTangentToWorld(normalTS, half3x3((half3)tangentWS, (half3)bitangentWS, (half3)geomNormalWS)));
                 normalWS = IS_FRONT_VFACE(cullFace, normalWS, -normalWS);
 
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
