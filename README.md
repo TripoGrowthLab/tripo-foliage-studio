@@ -1,8 +1,12 @@
 # Tripo Foliage Studio (`com.tripo3d.foliage`)
 
+![Tripo Foliage Studio — 5 Species, 15,021 Wind-Swept Instances on 1 Shared 2048 Atlas](docs/media/meadow-hero.jpg)
+
 Open-source (MIT) Unity 6 URP Editor plugin that turns a **single plant photo** into game-ready stylized foliage — complete with separated leaf geometry, volumetric 3D flower heads, 3-level LODs, shared Pack Texture Atlas, world-space wind shader, and a SceneView multi-species biome brush.
 
 **Zero Blender. Zero Python. Zero LLM Agent. Just one `TRIPO_API_KEY`.**
+
+![Pipeline Overview — Source Photo to Specimen Sheet, Shared Atlas, SceneView Brush, and Meadow](docs/media/pipeline-keyframes.jpg)
 
 ## Highlights
 
@@ -42,7 +46,7 @@ Every cloud call below was executed against Tripo OpenAPI v3 (`https://openapi.t
 Open **Window → Package Manager → + → Add package from git URL…** and point to:
 
 ```text
-<repo-url>?path=/Packages/com.tripo3d.foliage
+https://github.com/TripoGrowthLab/tripo-foliage-studio.git?path=/Packages/com.tripo3d.foliage
 ```
 
 Then open **Tools → Tripo Foliage Studio**, paste your `TRIPO_API_KEY` (stored strictly in `EditorPrefs` or `TRIPO_API_KEY` env var — never inside `Assets/`), drop a plant photo, review the 2D sheet, rebuild the shared Atlas, and paint in SceneView.
