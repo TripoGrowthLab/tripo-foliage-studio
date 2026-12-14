@@ -216,11 +216,46 @@ namespace TripoFoliage.Core.Geometry
             head.RecomputeBounds();
             var bMin = head.BoundsMin;
             var bMax = head.BoundsMax;
-            float srcH = Math.Max(1e-4f, bMax.Y - bMin.Y);
-            float uniformScale = targetHeadHeight / srcH;
+            var bSize = bMax - bMin;
 
-            // Compute calyx bottom-pivot centroid from lowest 10% vertices
-            float bottomBandY = bMin.Y + srcH * 0.10f;
+            // Auto-orient flat face-on generated flower discs (e.g. top-down poppy/daisy where X or Z is the thin stem axis)
+            if (bSize.X < bSize.Y * 0.55f && bSize.X < bSize.Z * 0.55f)
+            {
+                // Rotate +X normal to +Y (blossom faces skyward) + gentle 18 deg natural tilt
+                var fixRot = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI * 0.5f) *
+                             Quaternion.CreateFromAxisAngle(Vector3.UnitX, -18f * (MathF.PI / 180f));
+                var fixMat = Matrix4x4.CreateFromQuaternion(fixRot);
+                for (int i = 0; i < head.Positions.Count; i++)
+                {
+                    head.Positions[i] = Vector3.Transform(head.Positions[i], fixMat);
+                    head.Normals[i] = Vector3.Normalize(Vector3.TransformNormal(head.Normals[i], fixMat));
+                }
+                head.RecomputeBounds();
+                bMin = head.BoundsMin;
+                bMax = head.BoundsMax;
+                bSize = bMax - bMin;
+            }
+            else if (bSize.Z < bSize.X * 0.55f && bSize.Z < bSize.Y * 0.55f)
+            {
+                var fixRot = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI * 0.5f + 18f * (MathF.PI / 180f));
+                var fixMat = Matrix4x4.CreateFromQuaternion(fixRot);
+                for (int i = 0; i < head.Positions.Count; i++)
+                {
+                    head.Positions[i] = Vector3.Transform(head.Positions[i], fixMat);
+                    head.Normals[i] = Vector3.Normalize(Vector3.TransformNormal(head.Normals[i], fixMat));
+                }
+                head.RecomputeBounds();
+                bMin = head.BoundsMin;
+                bMax = head.BoundsMax;
+                bSize = bMax - bMin;
+            }
+
+            float srcMaxSpan = Math.Max(1e-4f, Math.Max(bSize.Y, Math.Max(bSize.X, bSize.Z)));
+            float uniformScale = (targetHeadHeight * 1.15f) / srcMaxSpan;
+
+            // Compute calyx bottom-pivot centroid from lowest 15% vertices
+            float srcH = Math.Max(1e-4f, bSize.Y);
+            float bottomBandY = bMin.Y + srcH * 0.15f;
             var pivotSum = Vector3.Zero;
             int pivotCnt = 0;
             for (int i = 0; i < head.Positions.Count; i++)

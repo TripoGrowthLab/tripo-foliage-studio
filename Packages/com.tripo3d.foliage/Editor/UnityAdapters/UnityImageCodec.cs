@@ -20,8 +20,23 @@ namespace TripoFoliage.Editor.UnityAdapters
 
                 int w = tex.width;
                 int h = tex.height;
-                var bottomUp = tex.GetRawTextureData<byte>().ToArray();
-                var topDown = FlipVertical(bottomUp, w, h);
+                // GetPixels32 always normalizes RGB24 (JPEG), RGBA32 (PNG), ARGB32, etc. into standard RGBA8 Color32[]
+                var pixels32 = tex.GetPixels32();
+                var topDown = new byte[w * h * 4];
+                for (int y = 0; y < h; y++)
+                {
+                    int srcRow = (h - 1 - y) * w;
+                    int dstRow = y * w * 4;
+                    for (int x = 0; x < w; x++)
+                    {
+                        var c = pixels32[srcRow + x];
+                        int o = dstRow + x * 4;
+                        topDown[o] = c.r;
+                        topDown[o + 1] = c.g;
+                        topDown[o + 2] = c.b;
+                        topDown[o + 3] = c.a;
+                    }
+                }
                 return new RgbaImage(w, h, topDown);
             }
             finally

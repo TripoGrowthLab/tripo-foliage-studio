@@ -140,20 +140,13 @@ namespace TripoFoliage.Editor.UnityAdapters
                 string atlasAssetPath = $"{genAssetRoot}/Atlas_BaseMap.png";
                 string matAssetPath = $"{genAssetRoot}/PackMaterial.mat";
 
-                AssetDatabase.StartAssetEditing();
-                try
-                {
-                    // 1. Write Atlas PNG in-place (preserves .meta GUID if present, or pre-writes deterministic .meta)
-                    WriteFileWithDeterministicMetaIfMissing(atlasAssetPath, atlasPngBytes, packId, "Generated/Atlas_BaseMap.png", isTexture: true);
-                }
-                finally
-                {
-                    AssetDatabase.StopAssetEditing();
-                }
-
-                AssetDatabase.ImportAsset(atlasAssetPath, ImportAssetOptions.ForceUpdate);
+                // 1. Write Atlas PNG in-place (preserves existing .meta GUID automatically; never write incomplete .meta)
+                File.WriteAllBytes(ToFullPath(atlasAssetPath), atlasPngBytes);
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 ConfigureAtlasTextureImporter(atlasAssetPath);
                 var atlasTex = AssetDatabase.LoadAssetAtPath<Texture2D>(atlasAssetPath);
+                if (atlasTex == null)
+                    throw new InvalidOperationException($"Failed to load imported shared atlas texture at '{atlasAssetPath}'.");
 
                 // 2. Create or update shared PackMaterial in-place
                 var mat = AssetDatabase.LoadAssetAtPath<Material>(matAssetPath);

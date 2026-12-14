@@ -120,19 +120,26 @@ namespace TripoFoliage.Runtime
             _chunksDirty = false;
         }
 
-        private void OnEnable() => _chunksDirty = true;
-
-        private void LateUpdate()
+        private void OnEnable()
         {
-            if (SharedPackMaterial == null || Species.Count == 0 || Instances.Count == 0) return;
-            if (_chunksDirty) RebuildChunks();
+            _chunksDirty = true;
+            RenderPipelineManager.beginCameraRendering += OnBeginCameraRendering;
+        }
 
-            Camera? cam = Camera.main;
-#if UNITY_EDITOR
-            if (!Application.isPlaying && UnityEditor.SceneView.lastActiveSceneView != null)
-                cam = UnityEditor.SceneView.lastActiveSceneView.camera;
-#endif
-            if (cam == null) return;
+        private void OnDisable()
+        {
+            RenderPipelineManager.beginCameraRendering -= OnBeginCameraRendering;
+        }
+
+        private void OnBeginCameraRendering(ScriptableRenderContext context, Camera cam)
+        {
+            SubmitForCamera(cam);
+        }
+
+        public void SubmitForCamera(Camera cam)
+        {
+            if (cam == null || SharedPackMaterial == null || Species.Count == 0 || Instances.Count == 0) return;
+            if (_chunksDirty) RebuildChunks();
 
             GeometryUtility.CalculateFrustumPlanes(cam, _frustumPlanes);
             Vector3 camPos = cam.transform.position;
@@ -142,7 +149,9 @@ namespace TripoFoliage.Runtime
             {
                 shadowCastingMode = ShadowMode,
                 receiveShadows = true,
-                layer = gameObject.layer
+                lightProbeUsage = LightProbeUsage.BlendProbes,
+                layer = gameObject.layer,
+                camera = cam
             };
 
             foreach (var chunk in _chunks.Values)
