@@ -1,0 +1,19 @@
+{
+  "name": "TripoFoliage.Editor",
+  "rootNamespace": "TripoFoliage.Editor",
+  "references": [
+    "TripoFoliage.Runtime",
+    "TripoFoliage.Core"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

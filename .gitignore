@@ -1,0 +1,26 @@
+# .NET / IDE
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+TestResults/
+
+# Unity local folders
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+*.csproj.user
+
+# Local secrets & caches (NEVER commit API keys)
+.env
+.env.*
+*.key
+.tripo-local/
+.scratch/
+.DS_Store
