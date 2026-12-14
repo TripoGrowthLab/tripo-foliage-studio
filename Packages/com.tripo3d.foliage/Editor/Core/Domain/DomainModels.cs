@@ -259,12 +259,15 @@ namespace TripoFoliage.Core.Domain
         public override PlantKind Kind => PlantKind.Blade;
         [JsonConverter(typeof(StringEnumConverter))]
         public BladeGeometryMode BladeMode { get; set; } = BladeGeometryMode.CurvedStrip;
-        public int ClusterBladeCount { get; set; } = 7;
-        public int SegmentsPerBlade { get; set; } = 4;
-        public float BendAngleDeg { get; set; } = 28f;
-        public float CupCurvature { get; set; } = 0.18f;
-        public float TwistDeg { get; set; } = 12f;
-        public float ClusterRadiusMeters { get; set; } = 0.08f;
+        public int ClusterBladeCount { get; set; } = 12;
+        public int SegmentsPerBlade { get; set; } = 5;
+        public float BendAngleDeg { get; set; } = 42f;
+        public float OutwardTiltMinDeg { get; set; } = 8f;
+        public float OutwardTiltMaxDeg { get; set; } = 38f;
+        public float CupCurvature { get; set; } = 0.22f;
+        public float TwistDeg { get; set; } = 15f;
+        public float ClusterRadiusMeters { get; set; } = 0.045f;
+        public float FluffyNormalBlend { get; set; } = 0.55f;
     }
 
     public sealed class HybridFlowerPayload : PlantPayload
@@ -273,10 +276,13 @@ namespace TripoFoliage.Core.Domain
         public BladePayload LeafConfig { get; set; } = new BladePayload
         {
             BladeMode = BladeGeometryMode.TightCutout,
-            ClusterBladeCount = 5,
-            SegmentsPerBlade = 3,
-            BendAngleDeg = 35f,
-            ClusterRadiusMeters = 0.05f
+            ClusterBladeCount = 6,
+            SegmentsPerBlade = 4,
+            BendAngleDeg = 46f,
+            OutwardTiltMinDeg = 22f,
+            OutwardTiltMaxDeg = 54f,
+            ClusterRadiusMeters = 0.025f,
+            FluffyNormalBlend = 0.50f
         };
         public string Model3DWireVersion { get; set; } = "v3.1-20260211";
         public string TextureVersion { get; set; } = "v3.5-20260815";

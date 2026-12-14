@@ -125,12 +125,16 @@ namespace TripoFoliage.Core.Geometry
                 var tile = leafTiles[partIdx];
 
                 float tIdx = bladeCount > 1 ? b / (float)(bladeCount - 1) : 0.5f;
-                float yaw = b * GoldenAngleRad + Hash01(b, 17) * 0.35f;
-                float radial = payload.ClusterRadiusMeters * (float)Math.Sqrt((b + 0.5f) / bladeCount);
-                float bladeHeight = realHeightMeters * heightScaleMultiplier * (0.82f + 0.32f * Hash01(b, 31));
+                float yaw = b * GoldenAngleRad + Hash01(b, 17) * 0.42f;
+                float radialFrac = (float)Math.Sqrt((b + 0.35f) / bladeCount);
+                float radial = payload.ClusterRadiusMeters * radialFrac;
+                float bladeHeight = realHeightMeters * heightScaleMultiplier * (0.76f + 0.42f * Hash01(b, 31));
                 float ar = tile.SourceImage.Width / (float)Math.Max(1, tile.SourceImage.Height);
                 float bladeWidth = bladeHeight * ar;
-                float bendRad = (payload.BendAngleDeg * (0.75f + 0.5f * Hash01(b, 53))) * (MathF.PI / 180f);
+                // Outer blades lean further outward in a natural rosette / fountain silhouette
+                float outwardTiltDeg = payload.OutwardTiltMinDeg + (payload.OutwardTiltMaxDeg - payload.OutwardTiltMinDeg) * (0.35f + 0.65f * radialFrac);
+                float outwardTiltRad = outwardTiltDeg * (MathF.PI / 180f);
+                float bendRad = (payload.BendAngleDeg * (0.72f + 0.55f * Hash01(b, 53))) * (MathF.PI / 180f);
                 float twistRad = (payload.TwistDeg * (Hash01(b, 71) * 2f - 1f)) * (MathF.PI / 180f);
                 float phase01 = Hash01(b, 97);
 
@@ -149,20 +153,40 @@ namespace TripoFoliage.Core.Geometry
                     wind,
                     phase01);
 
-                // Place into cluster in Unity LH space
-                var rot = Matrix4x4.CreateRotationY(yaw);
-                var offset = new Vector3(MathF.Cos(yaw) * radial, 0f, MathF.Sin(yaw) * radial);
+                // Lean outward (+X pitch tilts +Y toward +Z) then rotate around Y into golden-angle rosette
+                var tiltRot = Matrix4x4.CreateRotationX(outwardTiltRad);
+                var yawRot = Matrix4x4.CreateRotationY(yaw);
+                var xform = tiltRot * yawRot;
+                // Radial offset points along the blade's rotated +Z outward direction
+                var outDir = Vector3.TransformNormal(Vector3.UnitZ, yawRot);
+                var offset = outDir * radial;
 
                 for (int i = 0; i < single.Positions.Count; i++)
                 {
-                    single.Positions[i] = Vector3.Transform(single.Positions[i], rot) + offset;
-                    single.Normals[i] = Vector3.Normalize(Vector3.TransformNormal(single.Normals[i], rot));
+                    single.Positions[i] = Vector3.Transform(single.Positions[i], xform) + offset;
+                    single.Normals[i] = Vector3.Normalize(Vector3.TransformNormal(single.Normals[i], xform));
                 }
 
                 mesh.Append(single);
             }
 
             mesh.RecalculateNormals();
+
+            // Stylized fluffy normals: blend geometric face normals toward radial-upward dome normal
+            // Eliminates harsh faceted lighting seams between neighboring grass blades & fern fronds
+            float fluffy = Math.Max(0f, Math.Min(0.95f, payload.FluffyNormalBlend));
+            if (fluffy > 0.001f)
+            {
+                var domeCenter = new Vector3(0f, -realHeightMeters * 0.25f, 0f);
+                for (int i = 0; i < mesh.Positions.Count; i++)
+                {
+                    var domeN = Vector3.Normalize(mesh.Positions[i] - domeCenter + Vector3.UnitY * (realHeightMeters * 0.35f));
+                    var blended = Vector3.Lerp(mesh.Normals[i], domeN, fluffy);
+                    float len = blended.Length();
+                    mesh.Normals[i] = len > 1e-6f ? blended / len : Vector3.UnitY;
+                }
+            }
+
             mesh.RecomputeBounds(wind.MaxWindDisplacementMeters);
             return mesh;
         }
