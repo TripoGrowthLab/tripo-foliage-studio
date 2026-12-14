@@ -1,0 +1,11 @@
+species,morphology,step,tripo_wire_model,params,credits_consumed,cost_usd,duration_s,output_asset,notes
+meadow_grass,Blade,2D_sheet,chat_image_2.5_flare,"2048x2048 transparent png medium",10.0,0.10,28.1,grass_2d.png,"5 clean separated blades; ignored dragonfly in source photo; 0 cloud 3D calls"
+wood_fern,Blade,2D_sheet,chat_image_2.5_flare,"2048x2048 transparent png medium",10.0,0.10,28.6,fern_2d.png,"3 clean arching fronds; 0 cloud 3D calls"
+field_poppy,HybridFlower,2D_sheet,chat_image_2.5_flare,"2048x2048 transparent png medium",10.0,0.10,36.8,poppy_2d.png,"4 separated parts: flower head + stem + 2 leaves"
+field_poppy,HybridFlower,3D_head,v3.1-20260211,"smart_low_poly=true face_limit=900 texture=true pbr=false texture_version=v3.5-20260815 texture_quality=standard delight=true",40.0,0.40,62.0,poppy_head_900.glb,"Clean single-node GLB; UV strictly in [0,1]"
+red_tulip,HybridFlower,2D_sheet,chat_image_2.5_flare,"2048x2048 transparent png medium",10.0,0.10,27.1,tulip_2d.png,"4 separated parts: cupped 3/4 tulip bud with calyx + 3 leaves"
+red_tulip,HybridFlower,3D_head,v3.1-20260211,"smart_low_poly=true face_limit=900 texture=true pbr=false texture_version=v3.5-20260815 texture_quality=standard delight=true",40.0,0.40,75.0,tulip_head_900.glb,"Clean single-node GLB; UV strictly in [0,1]"
+oxeye_daisy,HybridFlower,2D_sheet,chat_image_2.5_flare,"2048x2048 transparent png medium",10.0,0.10,24.7,daisy_2d.png,"4 separated parts: daisy head + 3 lobed leaves"
+oxeye_daisy,HybridFlower,3D_head,v3.1-20260211,"smart_low_poly=true face_limit=900 texture=true pbr=false texture_version=v3.5-20260815 texture_quality=standard delight=true",40.0,0.40,82.0,daisy_head_900.glb,"Clean single-node GLB; UV strictly in [0,1]"
+meadow_ground,Ground,2D_tile,chat_image_2.5_flare,"2048x2048 seamless png medium",10.0,0.10,31.0,meadow_ground_albedo.png,"Optional matching stylized meadow terrain albedo"
+pack_atlas_lods_wind,All,Local_Build,Local_CSharp_Core,"15021 instances; 22 tiles -> 1x 2048 Atlas; 3 LODs; Wind & AO",0.0,0.00,1.2,Atlas_BaseMap.png,"100% deterministic local C# rebuild; parameter tuning is always $0"
