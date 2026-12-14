@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: StarterMeadowMaterial
+  m_Shader: {fileID: 4800000, guid: c02633ed111af489097953a29da569e1, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 1
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 3c775acbc2bb742a689656e6e89f47ec, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 2800000, guid: 640f1c8e880ee430e886473a08f90a00, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AoStrength: 0.7
+    - _BacklightStrength: 0.72
+    - _BiomeNoiseScale: 0.11
+    - _BumpScale: 1.1
+    - _Cutoff: 0.42
+    - _FlutterStrength: 0.14
+    - _GroundBlendStrength: 0.38
+    - _Smoothness: 0.3
+    - _WindGustScale: 0.32
+    - _WindSheenStrength: 0.16
+    - _WindSpeed: 1.9
+    - _WindStrength: 0.16
+    - _WrapLighting: 0.32
+    m_Colors:
+    - _BacklightTint: {r: 0.97999996, g: 0.96, b: 0.54999995, a: 1}
+    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _BiomeCoolTint: {r: 0.86, g: 0.97999996, b: 0.92, a: 1}
+    - _BiomeWarmTint: {r: 1.1, g: 1.04, b: 0.8399999, a: 1}
+    - _GroundBlendColor: {r: 0.27999997, g: 0.37999994, b: 0.15999997, a: 1}
+    - _WindDirection: {r: 1, g: 0, b: 0.35, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

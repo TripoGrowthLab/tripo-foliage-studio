@@ -7,6 +7,10 @@ obj/
 *.suo
 TestResults/
 
+# Unity UPM Samples~ directory must NOT be ignored by global *~ rules
+!Samples~/
+!Samples~/**
+
 # Unity local folders
 [Ll]ibrary/
 [Tt]emp/
